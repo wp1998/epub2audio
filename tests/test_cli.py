@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+import socket
 from pathlib import Path
 
 from epub2mp3.cli import build_parser, main
@@ -54,6 +56,109 @@ def test_all_commands_are_registered():
     }
     for command in commands:
         assert parser.parse_args(_minimal_args(command))
+
+
+def test_serve_status_and_stop_arguments_are_registered():
+    parser = build_parser()
+    assert parser.parse_args(["serve"]).action == "start"
+    assert parser.parse_args(["serve", "status"]).action == "status"
+    assert parser.parse_args(["serve", "stop"]).action == "stop"
+    assert parser.parse_args(["serve", "--status"]).status is True
+    assert parser.parse_args(["serve", "--stop"]).stop is True
+
+
+def _free_port() -> int:
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return int(sock.getsockname()[1])
+
+
+def test_serve_status_reports_stopped(tmp_path: Path, capsys):
+    config = _write_config(tmp_path)
+    code = main(
+        [
+            "serve",
+            "status",
+            "--config",
+            str(config),
+            "--port",
+            str(_free_port()),
+            "--json",
+        ]
+    )
+    assert code == 1
+    value = json.loads(capsys.readouterr().out)
+    assert value["running"] is False
+    assert value["healthy"] is False
+
+
+def test_serve_stop_is_idempotent(tmp_path: Path, capsys):
+    config = _write_config(tmp_path)
+    code = main(
+        [
+            "serve",
+            "stop",
+            "--config",
+            str(config),
+            "--port",
+            str(_free_port()),
+        ]
+    )
+    assert code == 0
+    assert "服务未运行" in capsys.readouterr().out
+
+
+def test_serve_status_clears_stale_state(tmp_path: Path, capsys):
+    config_path = _write_config(tmp_path)
+    config = load_config(config_path)
+    port = _free_port()
+    state_path = config.resolved_work_dir / "server.json"
+    state_path.parent.mkdir(parents=True, exist_ok=True)
+    state_path.write_text(
+        json.dumps(
+            {
+                "service": "epub2mp3",
+                "pid": 999999,
+                "process_start": 0,
+                "host": "127.0.0.1",
+                "port": port,
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    code = main(
+        [
+            "serve",
+            "status",
+            "--config",
+            str(config_path),
+            "--port",
+            str(port),
+            "--json",
+        ]
+    )
+
+    assert code == 1
+    value = json.loads(capsys.readouterr().out)
+    assert value["running"] is False
+    assert value["pid"] is None
+    assert not state_path.exists()
+
+
+def test_serve_status_rejects_conflicting_actions(tmp_path: Path, capsys):
+    config = _write_config(tmp_path)
+    code = main(
+        [
+            "serve",
+            "--status",
+            "--stop",
+            "--config",
+            str(config),
+        ]
+    )
+    assert code == 2
+    assert "不能同时使用" in capsys.readouterr().err
 
 
 def _minimal_args(command: str) -> list[str]:

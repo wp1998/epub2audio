@@ -91,6 +91,13 @@ uv pip install --python .venv\Scripts\python.exe -e ".[dev]"
 
 浏览器打开 <http://127.0.0.1:8000>。
 
+`serve` 会占用当前终端。需要查询或停止时，在另一个终端执行：
+
+```powershell
+.\.venv\Scripts\epub2mp3.exe serve status
+.\.venv\Scripts\epub2mp3.exe serve stop
+```
+
 也可以使用已有的虚拟环境：
 
 ```powershell
@@ -241,6 +248,11 @@ epub2mp3 convert .\book.epub --provider mock --yes
 # 只解析和输出预估，不调用 TTS
 epub2mp3 convert .\book.epub --dry-run
 
+# Web 服务管理；serve 本身会占用当前终端
+epub2mp3 serve
+epub2mp3 serve status --json
+epub2mp3 serve stop
+
 # 任务查询与恢复
 epub2mp3 status <job-id> --json
 epub2mp3 cancel <job-id>
@@ -267,6 +279,10 @@ epub2mp3 doctor
 - `--yes`：跳过 `convert` 的交互确认。
 - `--dry-run`：只解析并输出章节摘要和封面信息。
 - `verify --json`：输出机器可读的专辑校验报告。
+- `serve status` / `serve --status`：查询 Web 服务的运行状态、PID、地址和健康检查。
+- `serve stop` / `serve --stop`：停止由 CLI 启动的 Web 服务并清理状态文件。
+- `serve status --json`：以 JSON 输出服务状态，便于脚本判断；服务健康时退出码为 `0`，
+  未运行或健康检查失败时为 `1`。
 
 ### 退出码
 
@@ -311,6 +327,10 @@ epub2mp3 doctor
   lock
   cancel.requested
 ```
+
+`serve` 启动时会在 `.work/server.json` 写入 PID、监听地址和启动时间；正常退出或执行
+`serve stop` 后自动删除。由外部命令直接启动的 uvicorn 服务可以被 `serve status`
+查询，但 CLI 不会擅自停止它。
 
 最终输出：
 
@@ -424,6 +444,7 @@ src/epub2mp3/
   web/          静态 SPA（HTML/CSS/JS）
   cli.py        CLI 入口
   config.py     TOML 配置
+  server_control.py  Web 服务状态、PID 与停止管理
 ```
 
 更详细的状态机、API 契约和设计取舍见

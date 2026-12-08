@@ -21,6 +21,7 @@ from .errors import (
 from .library.validate import verify_album
 from .pipeline.audio import ffmpeg_path
 from .pipeline.job_service import JobService
+from .server_control import run_server, server_status, stop_server
 from .text import parse_chapter_selection
 
 
@@ -51,8 +52,26 @@ def build_parser() -> argparse.ArgumentParser:
 
     serve = sub.add_parser("serve", help="启动本地 Web 应用")
     _common(serve)
+    serve.add_argument(
+        "action",
+        nargs="?",
+        choices=("start", "status", "stop"),
+        default="start",
+        help="服务动作：start（默认）、status 或 stop",
+    )
     serve.add_argument("--host", help="监听地址")
     serve.add_argument("--port", type=int, help="监听端口")
+    serve.add_argument(
+        "--status",
+        action="store_true",
+        help="查询服务状态（等价于 serve status）",
+    )
+    serve.add_argument(
+        "--stop",
+        action="store_true",
+        help="停止服务（等价于 serve stop）",
+    )
+    serve.add_argument("--json", action="store_true", help="以 JSON 输出服务状态")
 
     inspect = sub.add_parser("inspect", help="只解析 EPUB 并输出章节摘要")
     inspect.add_argument("epub", type=Path)
@@ -147,6 +166,63 @@ def _config_from_args(args: argparse.Namespace) -> AppConfig:
 
 def _service(config: AppConfig) -> JobService:
     return JobService(config)
+
+
+def _print_service_status(value: dict) -> None:
+    if value["running"] and value["healthy"]:
+        label = "运行中"
+    elif value["running"]:
+        label = "运行中（健康检查失败）"
+    else:
+        label = "未运行"
+    print(f"服务状态: {label}")
+    print(f"地址: {value['url']}")
+    if value.get("pid") is not None:
+        print(f"PID: {value['pid']}")
+    if value.get("started_at"):
+        print(f"启动时间: {value['started_at']}")
+    print(f"健康检查: {'正常' if value['healthy'] else '不可用'}")
+    if value["managed"]:
+        print("管理方式: CLI 托管")
+    elif value["running"]:
+        print("管理方式: 外部启动（可查询，不能由 CLI 自动停止）")
+    print(f"状态文件: {value['state_path']}")
+
+
+def _print_service_stop(value: dict) -> None:
+    if value["stopped"]:
+        print(f"服务已停止 (PID {value['pid']})")
+    elif value["running"]:
+        print(value["message"])
+        print(f"地址: {value['url']}")
+    else:
+        print("服务未运行")
+
+
+def _run_serve(config: AppConfig, args: argparse.Namespace) -> int:
+    if args.status and args.stop:
+        raise ConfigError("--status 与 --stop 不能同时使用")
+    action = "status" if args.status else "stop" if args.stop else args.action
+    host = args.host or config.server.host
+    port = args.port or config.server.port
+    if action == "status":
+        value = server_status(config, host=args.host, port=args.port)
+        if args.json:
+            print(json.dumps(value, ensure_ascii=False, indent=2))
+        else:
+            _print_service_status(value)
+        return 0 if value["running"] and value["healthy"] else 1
+    if action == "stop":
+        value = stop_server(config, host=args.host, port=args.port)
+        if args.json:
+            print(json.dumps(value, ensure_ascii=False, indent=2))
+        else:
+            _print_service_stop(value)
+        return 0 if value["stopped"] or not value["running"] else 1
+
+    from .api.app import create_app
+
+    return run_server(config, host, port, create_app)
 
 
 def _print_job(job) -> None:
@@ -268,8 +344,10 @@ def _doctor(config: AppConfig) -> int:
 
 def _run(args: argparse.Namespace) -> int:
     config = _config_from_args(args)
-    service = _service(config)
     command = args.command
+    if command == "serve":
+        return _run_serve(config, args)
+    service = _service(config)
     if command == "inspect":
         result = service.inspect(args.epub)
         if args.json:
@@ -437,14 +515,6 @@ def _run(args: argparse.Namespace) -> int:
         return _prune_cache(config, args.max_size)
     if command == "doctor":
         return _doctor(config)
-    if command == "serve":
-        from .api.app import create_app
-        import uvicorn
-
-        host = args.host or config.server.host
-        port = args.port or config.server.port
-        uvicorn.run(create_app(config), host=host, port=port)
-        return 0
     raise ConfigError(f"未知命令: {command}")
 
 
