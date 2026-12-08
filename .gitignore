@@ -1,0 +1,49 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+.uv-cache/
+*.egg-info/
+build/
+dist/
+
+# Test and quality tools
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+
+# Local agent and temporary workspace state
+.codex/
+.tmp/
+tmphab0lalx/
+
+# Generated data
+.cache/
+cache/
+data/
+output/
+library/
+.work/
+uploads/
+input/
+logs/
+*.log
+
+# Frontend
+node_modules/
+frontend/dist/
+frontend/.vite/
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini

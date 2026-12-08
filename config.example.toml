@@ -1,0 +1,115 @@
+# Epub2Audio 示例配置。
+# 环境变量优先级高于本文件；密钥只通过环境变量提供。
+
+[server]
+host = "127.0.0.1"
+port = 8000
+workers = 1
+uploads_dir = "uploads"
+sse_heartbeat_seconds = 15
+
+[tts]
+provider = "edge"
+voice = "zh-CN-YunjianNeural"
+model = ""
+language = "zh-CN"
+speed = 1.0
+concurrency = 3
+# 单次 edge-tts 请求的最大 Unicode 字符数；硬上限 1000，禁止调大。
+max_chars_per_segment = 1000
+timeout_seconds = 60
+max_retries = 4
+fallback_provider = ""
+
+[edge]
+rate = "+0%"
+pitch = "+0Hz"
+
+[openai]
+api_key_env = "OPENAI_API_KEY"
+model = "gpt-4o-mini-tts"
+voice = "alloy"
+instructions = "以自然、清晰的有声书语气朗读，保持稳定语速。"
+
+[library]
+root = "library"
+book_folder_template = "{album}"
+id3_version = "2.3"
+
+[cover]
+# auto：优先提取 EPUB 封面；没有可用封面时自动生成“书名 + 作者”封面。
+mode = "auto"
+# 输出纵向 400×600 JPEG；原图等比放入画布，不拉伸、不放大。
+max_width = 400
+max_height = 600
+# APIC 单张图片的硬上限；自动生成封面同样使用 400×600。
+max_size_kb = 300
+jpeg_quality = 88
+# 留空时自动查找 Noto Sans CJK、思源黑体或系统中文字体。
+font_path = ""
+
+[work]
+directory = ".work"
+
+[audio]
+# 输出格式固定为 MP3，不提供其他容器格式。
+bitrate = "96k"
+sample_rate = 44100
+channels = 1
+loudness_lufs = -19.0
+true_peak_db = -3.0
+paragraph_gap_ms = 450
+chapter_gap_ms = 1500
+write_chapter_intro = true
+
+[text]
+language_detection = true
+include_image_alt = true
+strip_html_comments = true
+skip_footnotes = true
+skip_endnotes = true
+skip_annotations = true
+normalize_unicode = true
+
+[review]
+# 当前所选章节必须有有效确认；未确认不允许进入 TTS。
+required = true
+default_select_all = true
+allow_partial = true
+require_selected_approved = true
+preview_chars = 120
+text_encoding = "utf-8"
+keep_removed_notes = true
+autosave_seconds = 2
+
+[verify]
+size_check_enabled = true
+# 实际文件大小相对预计值的允许区间；超出时仅警告，不阻止下载。
+size_ratio_min = 0.4
+size_ratio_max = 2.5
+chars_per_second_zh = 4.0
+chars_per_second_en = 12.0
+chars_per_second_default = 6.0
+fixed_overhead_seconds = 2.0
+id3_overhead_bytes = 4096
+
+[cache]
+enabled = true
+directory = ".cache/tts"
+max_size_gb = 5
+
+[limits]
+max_epub_mb = 200
+max_uncompressed_mb = 1024
+max_entries = 5000
+max_chars = 2000000
+
+[budget]
+# 0 表示不限制。实际价格由用户根据所选供应商填写。
+max_estimated_cost = 0.0
+cost_per_million_chars = 0.0
+on_exceed = "fail"
+
+[privacy]
+keep_extracted_text = false
+scrub_logs = true

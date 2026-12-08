@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <meta name="description" content="Epub2Audio：为EPUB制作有声书。" />
+    <title>Epub2Audio · 为EPUB制作有声书</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/styles.css?v=20261204-15" />
+  </head>
+  <body>
+    <header class="topbar">
+      <button class="brand" id="brandButton" type="button" aria-label="返回首页">
+        <span class="brand-mark">E</span>
+        <span>
+          <strong>Epub2Audio</strong>
+          <small>为EPUB制作有声书</small>
+        </span>
+      </button>
+      <nav class="top-nav" aria-label="主导航">
+        <button class="top-nav-button active" id="conversionNavButton" type="button">转换</button>
+        <button class="top-nav-button" id="libraryNavButton" type="button">书架</button>
+      </nav>
+      <div class="top-actions">
+        <span class="privacy-note">本地处理 · 不使用数据库</span>
+        <button class="icon-button" id="refreshButton" type="button" title="刷新任务">↻</button>
+      </div>
+    </header>
+
+    <div class="app-shell">
+      <aside class="sidebar">
+        <div class="sidebar-heading">
+          <span>转换任务</span>
+          <span class="count" id="jobCount">0</span>
+        </div>
+        <div class="job-tools">
+          <input class="job-search" id="jobSearchInput" type="search" placeholder="搜索书名或任务 ID" aria-label="搜索转换任务" autocomplete="off" />
+          <select class="job-filter" id="jobStatusFilter" aria-label="按状态筛选转换任务">
+            <option value="all">全部状态</option>
+            <option value="active">进行中</option>
+            <option value="review">待审阅</option>
+            <option value="completed">已完成</option>
+            <option value="failed">失败 / 取消</option>
+          </select>
+        </div>
+        <div class="job-list" id="jobList">
+          <div class="empty-sidebar">还没有转换任务</div>
+        </div>
+      </aside>
+
+      <main class="main-content" id="mainContent">
+        <section class="upload-view" id="uploadView">
+          <div class="eyebrow">从一本书开始</div>
+          <h1>把 EPUB 变成<br /><span>可播放的有声书</span></h1>
+          <p class="lead">
+            先按章节提取并过滤注释，生成可检查的 TXT；检查并选择章节后，合成为每章一个 MP3。
+            专辑、标题、作者、轨道和封面全部写入 ID3。
+          </p>
+          <div class="upload-grid">
+            <label class="drop-zone" id="dropZone">
+              <input type="file" id="fileInput" accept=".epub,application/epub+zip" hidden />
+              <span class="drop-icon">▤</span>
+              <strong>拖入 EPUB，或点击选择</strong>
+              <small>支持无 DRM 的 EPUB 2/3，默认上限 200 MB</small>
+            </label>
+            <div class="flow-card">
+              <div class="flow-step"><span>01</span>解析 spine，按章节导出 TXT</div>
+              <div class="flow-step"><span>02</span>过滤注释、脚注与导航</div>
+              <div class="flow-step"><span>03</span>预览、勾选并编辑章节</div>
+              <div class="flow-step"><span>04</span>edge-tts 合成，写入 ID3 与封面</div>
+            </div>
+          </div>
+          <div class="feature-row">
+            <div><strong>不建库</strong><span>文件夹 + ID3 就是图书结构</span></div>
+            <div><strong>可恢复</strong><span>TXT 审批、分段缓存和断点续跑</span></div>
+            <div><strong>可核查</strong><span>首尾预览、字数与体积异常提示</span></div>
+          </div>
+        </section>
+
+        <section class="library-view hidden" id="libraryView">
+          <div class="eyebrow">我的有声书</div>
+          <h1>书架</h1>
+          <p class="lead">
+            直接读取图书文件夹与 MP3 的 ID3 元数据。即使删除转换任务，已交付的有声书仍会保留在这里。
+          </p>
+          <div class="library-summary" id="librarySummary"></div>
+          <div class="library-grid" id="libraryGrid" aria-live="polite">
+            <div class="library-empty">正在读取书架…</div>
+          </div>
+        </section>
+
+        <section class="library-book-view hidden" id="libraryBookView">
+          <div class="library-book-toolbar">
+            <button class="back-button" id="libraryBackButton" type="button">← 返回书架</button>
+            <span>有声书专辑</span>
+          </div>
+          <div class="audiobook-hero">
+            <div class="audiobook-cover" id="libraryBookCover">
+              <div class="cover-placeholder">E</div>
+            </div>
+            <div class="audiobook-hero-copy">
+              <div class="eyebrow">有声书专辑</div>
+              <h1 id="libraryBookTitle">正在读取有声书…</h1>
+              <p class="book-author" id="libraryBookAuthor"></p>
+              <div class="hero-meta" id="libraryBookMeta"></div>
+              <p class="lead">章节按有声书播放顺序排列，可单章播放，也会在播放结束后自动进入下一章。</p>
+            </div>
+          </div>
+          <section class="audiobook-player-card">
+            <div class="audiobook-player-heading">
+              <div>
+                <div class="eyebrow">章节播放</div>
+                <h2 id="libraryNowPlaying">选择章节开始播放</h2>
+              </div>
+              <button class="button primary" id="playAllButton" type="button">从第一章播放</button>
+            </div>
+            <audio id="libraryAudio" controls preload="metadata" aria-label="有声书播放器"></audio>
+            <div class="audiobook-chapter-list" id="libraryChapterList" aria-live="polite"></div>
+          </section>
+        </section>
+
+        <section class="job-view hidden" id="jobView">
+          <div class="job-hero">
+            <div class="cover-wrap" id="coverWrap">
+              <div class="cover-placeholder">E</div>
+            </div>
+            <div class="job-hero-copy">
+              <div class="eyebrow" id="jobEyebrow">转换任务</div>
+              <h1 id="bookTitle">正在解析…</h1>
+              <p class="book-author" id="bookAuthor"></p>
+              <div class="hero-meta" id="heroMeta"></div>
+              <div class="hero-actions">
+                <div class="status-pill" id="statusPill">QUEUED</div>
+                <button class="text-button hidden" id="editBookButton" type="button">编辑名称与作者</button>
+                <button class="text-button danger-text hidden" id="deleteJobButton" type="button">删除任务</button>
+              </div>
+            </div>
+          </div>
+
+          <form class="book-editor hidden" id="bookEditor">
+            <label>
+              有声书名称
+              <input id="bookTitleInput" maxlength="300" required />
+            </label>
+            <label>
+              作者
+              <input id="bookAuthorInput" maxlength="200" />
+            </label>
+            <div class="book-editor-actions">
+              <span class="muted">保存后会同步更新任务名称、封面、图书文件夹和已生成 MP3 的 ID3 标签。</span>
+              <div>
+                <button class="button ghost" id="cancelBookEdit" type="button">取消</button>
+                <button class="button primary" id="saveBookEdit" type="submit">保存并同步</button>
+              </div>
+            </div>
+          </form>
+
+          <section class="delete-panel hidden" id="deletePanel" aria-labelledby="deletePanelTitle">
+            <div class="delete-copy">
+              <div class="eyebrow">任务数据管理</div>
+              <h3 id="deletePanelTitle">删除当前任务</h3>
+              <p class="muted">
+                只删除任务工作目录和上传的 EPUB。图书文件夹、已生成的有声书和 MP3
+                会保留在书库中，删除后无法从任务列表恢复该任务。
+              </p>
+              <p class="delete-target">
+                任务 ID：<code id="deleteJobId"></code><br />
+                图书目录：<code id="deleteBookFolder"></code>
+              </p>
+            </div>
+            <div class="delete-actions">
+              <button class="button ghost" id="cancelDeleteJob" type="button">取消</button>
+              <button class="button danger-solid" id="confirmDeleteJob" type="button">确认删除任务</button>
+            </div>
+          </section>
+
+          <div class="timeline-card">
+            <div class="timeline-copy">
+              <span id="phaseMessage">任务已创建</span>
+              <strong id="progressText">0%</strong>
+            </div>
+            <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+            <div class="timeline" id="timeline"></div>
+          </div>
+
+          <div class="error-banner hidden" id="errorBanner"></div>
+
+          <section class="panel processing-panel hidden" id="processingPanel">
+            <div class="panel-heading">
+              <div>
+                <div class="eyebrow">正在制作</div>
+                <h2>语音合成与章节拼装</h2>
+              </div>
+              <button class="button danger ghost" id="cancelButton" type="button">取消任务</button>
+            </div>
+            <div class="metric-grid" id="processingMetrics"></div>
+            <p class="muted">长章节会按句子边界拆成不超过 1000 字符的批次；最终仍只输出一个章节 MP3。</p>
+          </section>
+
+          <section class="panel review-panel hidden" id="reviewPanel">
+            <div class="panel-heading" id="reviewHeading">
+              <div>
+                <div class="eyebrow">审阅与选择</div>
+                <h2>检查将要朗读的文本</h2>
+                <p class="muted">默认全选。勾选需要合成的章节并检查文本，点击“生成有声书”即确认当前图书信息、所选章节和文本。</p>
+              </div>
+            </div>
+            <div class="delivery-summary hidden" id="deliverySummary"></div>
+            <div class="selection-bar">
+              <div class="selection-actions">
+                <button class="text-button" id="selectAllButton" type="button">全选</button>
+                <button class="text-button" id="selectNoneButton" type="button">全不选</button>
+                <span class="selection-count" id="selectionCount">0 / 0 章</span>
+              </div>
+              <span class="muted" id="approvalHint">选择章节后生成</span>
+            </div>
+            <div class="chapter-list" id="chapterList"></div>
+
+            <div class="synthesis-card" id="synthesisCard">
+              <div>
+                <div class="eyebrow">开始转换</div>
+                <h3>合成所选章节</h3>
+                <p class="muted">默认 edge-tts 与 Yunjian 音色；也可先用 mock 做离线流程检查。</p>
+              </div>
+              <div class="settings-grid">
+                <label>供应商
+                  <select id="providerSelect">
+                    <option value="edge">edge-tts（免费）</option>
+                    <option value="mock">mock（离线测试）</option>
+                  </select>
+                </label>
+                <label>音色
+                  <input id="voiceInput" value="zh-CN-YunjianNeural" />
+                </label>
+                <label>语速
+                  <input id="speedInput" type="number" value="1.0" min="0.5" max="2" step="0.1" />
+                </label>
+                <label>单批上限
+                  <input id="maxCharsInput" type="number" value="1000" min="1" max="1000" />
+                </label>
+              </div>
+              <button class="button primary large" id="synthesizeButton" type="button" disabled>
+                生成有声书
+              </button>
+            </div>
+          </section>
+
+        </section>
+      </main>
+    </div>
+
+    <div class="toast hidden" id="toast"></div>
+    <div class="upload-overlay hidden" id="uploadOverlay">
+      <div class="upload-dialog">
+        <div class="spinner"></div>
+        <strong>正在上传 EPUB</strong>
+        <div class="progress-track"><div class="progress-fill" id="uploadProgress"></div></div>
+        <span id="uploadPercent">0%</span>
+      </div>
+    </div>
+    <script src="/app.js?v=20261204-15"></script>
+  </body>
+</html>
